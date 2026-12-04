@@ -1,0 +1,263 @@
+{
+  "name": "Garage · J3 · 1 · Agent de l'atelier (3 outils)",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "title": "Garage des Trois Ponts"
+        }
+      },
+      "id": "eab08690-7cee-4d43-91d5-ec3a8aae5f3e",
+      "name": "Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "20e82297-7e2e-4923-b656-e29daa933fcd"
+    },
+    {
+      "parameters": {},
+      "id": "2c72ca0d-4c93-49c6-bc73-540947b93582",
+      "name": "Tester",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return [\n  { json: { chatInput: \"Quels sont les prochains rendez-vous du Kangoo de Karim Benali ?\" } },\n  { json: { chatInput: \"Camille Martin a-t-elle un rendez-vous à l'atelier ?\" } },\n];"
+      },
+      "id": "32334385-8e81-4cf7-9bbc-6d4a98ce9546",
+      "name": "Questions de test",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "Tu aides l'accueil du Garage des Trois Ponts. Pour répondre, enchaîne les outils : 1) chercher_client pour trouver l'id du client, 2) vehicules_du_client pour trouver ses véhicules, 3) rendez_vous_du_vehicule pour le bon véhicule. Réponds uniquement avec ce que renvoient les outils, en français, en deux phrases maximum. Si une information manque, dis-le.",
+          "maxIterations": 6,
+          "returnIntermediateSteps": true
+        }
+      },
+      "id": "2eb993a8-e33e-4a95-8969-983b2978b17a",
+      "name": "Agent de l'atelier",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen3:4b-instruct",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "af1f9327-12c5-4cbb-bac8-e6329fde3925",
+      "name": "Modèle Ollama",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        880,
+        520
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "name": "Ollama local"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Cherche un client par son nom. Renvoie son id et son nom complet.",
+        "url": "=http://host.docker.internal:54321/rest/v1/customers?select=id,full_name&full_name=ilike.*{{ $fromAI('nom', 'le nom ou le prénom du client', 'string') }}*",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "timezone=Europe/Paris"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b5a7d672-bba2-4039-aee3-1ad7d02f9e7a",
+      "name": "chercher_client",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        520
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (clé secrète)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Renvoie les véhicules d'un client : id du véhicule, modèle, plaque. Paramètre : l'id du client.",
+        "url": "=http://host.docker.internal:54321/rest/v1/vehicles?select=id,model,plate&customer_id=eq.{{ $fromAI('customer_id', 'l id du client', 'number') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "timezone=Europe/Paris"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3f8e6299-6e8b-48f0-b443-e924c7ca3de0",
+      "name": "vehicules_du_client",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        520
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (clé secrète)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Renvoie les rendez-vous d'atelier d'un véhicule : date et heure, prestation. Paramètre : l'id du véhicule.",
+        "url": "=http://host.docker.internal:54321/rest/v1/appointments?select=starts_at,service&vehicle_id=eq.{{ $fromAI('vehicle_id', 'l id du véhicule', 'number') }}&order=starts_at",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "timezone=Europe/Paris"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "48cd9885-9601-4b6e-bea6-c750ae87c745",
+      "name": "rendez_vous_du_vehicule",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        520
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (clé secrète)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "Agent de l'atelier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tester": {
+      "main": [
+        [
+          {
+            "node": "Questions de test",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Questions de test": {
+      "main": [
+        [
+          {
+            "node": "Agent de l'atelier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modèle Ollama": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agent de l'atelier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "chercher_client": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent de l'atelier",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "vehicules_du_client": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent de l'atelier",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "rendez_vous_du_vehicule": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agent de l'atelier",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  },
+  "active": false
+}

@@ -1,0 +1,272 @@
+{
+  "name": "Garage · J3 · 2 · RAG : indexer une fiche",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Ajouter un document à l'assistant du garage",
+        "formFields": {
+          "values": [
+            {
+              "fieldName": "document",
+              "fieldLabel": "Document (.md, .txt ou .pdf)",
+              "fieldType": "file",
+              "requiredField": true,
+              "multipleFiles": false
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "garage-rag-ajout"
+        }
+      },
+      "id": "8dd0d673-15ef-4129-9737-3ce36a1d0c29",
+      "name": "Formulaire : ajouter un document",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.4,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "4d81fbcf-ece6-4de6-b599-ef6c6bb8889a"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": {
+          "__rl": true,
+          "value": "garage_documents",
+          "mode": "list",
+          "cachedResultName": "garage_documents"
+        },
+        "options": {
+          "queryName": "match_garage_documents"
+        }
+      },
+      "id": "4dc14388-7a08-4c76-98d9-691c599e6281",
+      "name": "Supabase : ranger les morceaux",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreSupabase",
+      "typeVersion": 1.3,
+      "position": [
+        664,
+        300
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase (service_role)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text"
+      },
+      "id": "64fd9f14-fe18-4fa4-acca-7517c11fa261",
+      "name": "Embeddings Ollama",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        664,
+        520
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "name": "Ollama local"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "binaryMode": "specificField",
+        "binaryDataKey": "document",
+        "loader": "auto",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $('Formulaire : ajouter un document').item.binary.document.fileName }}"
+              }
+            ]
+          }
+        },
+        "textSplittingMode": "custom"
+      },
+      "id": "80f0b8d6-8f24-41f8-a5d7-c0f5eaef26de",
+      "name": "Lire le fichier",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        884,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 500,
+        "chunkOverlap": 50,
+        "options": {}
+      },
+      "id": "805c3641-4034-47f8-852e-85e4c5cf765e",
+      "name": "Découper en morceaux",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e6d02d41-3c9b-448c-9369-e77e3178e6d7",
+              "name": "message",
+              "value": "=Document indexé : {{ $('Formulaire : ajouter un document').item.binary.document.fileName }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "4223c609-3f1e-47d9-9060-9cbad9cb6617",
+      "name": "Confirmation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1544,
+        300
+      ]
+    },
+    {
+      "id": "2ce9fd5a-6eaa-42c8-918d-7880e740a3cb",
+      "name": "Supprimer l'ancienne version",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        124
+      ],
+      "alwaysOutputData": true,
+      "parameters": {
+        "operation": "delete",
+        "tableId": "garage_documents",
+        "filterType": "string",
+        "filterString": "=metadata->>source=eq.{{ $('Formulaire : ajouter un document').item.binary.document.fileName }}"
+      },
+      "credentials": {
+        "supabaseApi": {
+          "name": "Supabase (service_role)"
+        }
+      }
+    },
+    {
+      "id": "b85f8f11-7106-400c-83a2-7a75707c05e7",
+      "name": "Attendre la suppression",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        448,
+        300
+      ],
+      "parameters": {
+        "mode": "chooseBranch",
+        "chooseBranchMode": "waitForAll",
+        "output": "specifiedInput",
+        "useDataOfInput": 1
+      }
+    }
+  ],
+  "connections": {
+    "Formulaire : ajouter un document": {
+      "main": [
+        [
+          {
+            "node": "Attendre la suppression",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Supprimer l'ancienne version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supabase : ranger les morceaux": {
+      "main": [
+        [
+          {
+            "node": "Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Supabase : ranger les morceaux",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire le fichier": {
+      "ai_document": [
+        [
+          {
+            "node": "Supabase : ranger les morceaux",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Découper en morceaux": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Lire le fichier",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supprimer l'ancienne version": {
+      "main": [
+        [
+          {
+            "node": "Attendre la suppression",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Attendre la suppression": {
+      "main": [
+        [
+          {
+            "node": "Supabase : ranger les morceaux",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Paris"
+  },
+  "active": false
+}
