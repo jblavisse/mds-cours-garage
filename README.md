@@ -38,7 +38,7 @@ npx supabase db reset
 
 ## 3. Les credentials dans n8n
 
-Créez-les **avec ces noms exacts** : à l'import, chaque workflow retrouve son credential par son nom.
+Créez-les avec ces noms : vous les reconnaîtrez dans les nœuds.
 
 | Nom du credential | Type | Réglage |
 |---|---|---|
@@ -60,7 +60,7 @@ Dans n8n : **Create workflow → ⋯ → Import from file**, un fichier à la fo
 
 Posez une question à la fois : avec plusieurs questions d'un coup, l'agent peut mélanger les réponses.
 
-Si un nœud affiche un credential en rouge, ouvrez-le et choisissez le credential du même nom.
+**Après chaque import, vérifiez les credentials** : ouvrez chaque nœud qui en utilise un (Ollama, Supabase, Mailpit) et choisissez celui du tableau ci-dessus. n8n ne relie pas les credentials par leur nom : s'il en existe plusieurs du même type, il peut prendre le mauvais (par exemple une clé publique à la place de la clé secrète, et Supabase répond « permission denied »).
 
 ## 5. Donner le document au RAG
 
